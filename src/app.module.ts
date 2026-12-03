@@ -16,6 +16,7 @@ import { MassMailModule } from './mass-mail/mass-mail.module';
 import { DeviceTasksModule } from './device-tasks/device-tasks.module';
 import { WhatsAppModule } from './whatsapp/whatsapp.module';
 import { ZoomModule } from './zoom/zoom.module';
+import { OcrModule } from './ocr/ocr.module';
 
 @Module({
   imports: [
@@ -42,6 +43,7 @@ import { ZoomModule } from './zoom/zoom.module';
     MonitoringModule,
     WhatsAppModule,
     ZoomModule,
+    OcrModule,
     ScheduleModule.forRoot(),
     ThrottlerModule.forRoot([
       {

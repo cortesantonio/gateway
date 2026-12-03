@@ -469,6 +469,55 @@ export class FilesController {
     };
   }
 
+  @Post('farmacia')
+  @UseGuards(SupabaseAuthGuard)
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: memoryStorage(),
+      fileFilter: (req, file, cb) => {
+        const ext = file.originalname
+          .toLowerCase()
+          .match(/\.(jpg|jpeg|png|webp|gif|pdf)$/);
+        if (!ext) {
+          return cb(
+            new Error(
+              'Solo se permiten imágenes (JPG, PNG, WEBP, GIF) o PDF para farmacia',
+            ),
+            false,
+          );
+        }
+        cb(null, true);
+      },
+      limits: {
+        fileSize: 15 * 1024 * 1024, // 15MB
+      },
+    }),
+  )
+  async uploadFarmacia(
+    @UploadedFile() file: Express.Multer.File,
+    @Req() req: { user?: { id?: string } },
+  ) {
+    await this.filesService.assertFarmaciaRole(req.user?.id ?? '');
+    this.filesService.validateFarmacia(file);
+    const filename = this.filesService.generateFileName(file.originalname);
+    const uploadedFilename = await this.filesService.uploadFile(
+      file,
+      filename,
+      'farmacia',
+    );
+    return {
+      success: true,
+      message: 'Documento de farmacia subido exitosamente',
+      data: {
+        filename: uploadedFilename,
+        originalname: file.originalname,
+        size: file.size,
+        mimetype: file.mimetype,
+        uploadedAt: new Date().toISOString(),
+      },
+    };
+  }
+
   // ─── GESTIÓN DE ALMACENAMIENTO ───────────────────────────────────────────────
 
   /**
@@ -541,6 +590,21 @@ export class FilesController {
   async getBoleta(@Param('filename') filename: string, @Res() res: Response) {
     // Reutilizamos la lógica de getFile pero protegido con el guard y en una ruta específica
     return this.getFile(filename, res);
+  }
+
+  @Get(':folder/:filename/info')
+  @UseGuards(SupabaseAuthGuard)
+  async getFileInfoByFolder(
+    @Param('folder') folder: string,
+    @Param('filename') filename: string,
+  ) {
+    const fileInfo = await this.filesService.getFileInfo(
+      `${folder}/${filename}`,
+    );
+    return {
+      success: true,
+      data: fileInfo,
+    };
   }
 
   @Get(':filename/info')

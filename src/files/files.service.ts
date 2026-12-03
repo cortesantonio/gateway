@@ -1,6 +1,7 @@
 ﻿import {
   Injectable,
   BadRequestException,
+  ForbiddenException,
   NotFoundException,
   OnModuleInit,
   HttpStatus,
@@ -260,6 +261,109 @@ export class FilesService implements OnModuleInit {
 
     if (!allowedBoletaMimeTypes.includes(file.mimetype)) {
       throw new BadRequestException('Formato de archivo inválido para boleta');
+    }
+  }
+
+  /**
+   * Valida recetas médicas y documentos clínicos de farmacia (PDF e imágenes, hasta 15MB)
+   */
+  validateFarmacia(file: Express.Multer.File): void {
+    if (!file) {
+      throw new BadRequestException('No se ha proporcionado ningún archivo');
+    }
+
+    const maxFarmaciaSize = 15 * 1024 * 1024; // 15MB
+    if (file.size > maxFarmaciaSize) {
+      throw new BadRequestException(
+        'El archivo excede el tamaño máximo permitido para farmacia de 15MB',
+      );
+    }
+
+    const normalizedOriginalName = file.originalname.toLowerCase();
+    if (this.hasSuspiciousDoubleExtension(normalizedOriginalName)) {
+      throw new BadRequestException(
+        'Nombre de archivo inválido o contiene extensiones peligrosas',
+      );
+    }
+
+    const allowedFarmaciaExtensions = [
+      '.jpg',
+      '.jpeg',
+      '.png',
+      '.webp',
+      '.gif',
+      '.pdf',
+    ];
+    const fileExtension = extname(file.originalname).toLowerCase();
+
+    if (!allowedFarmaciaExtensions.includes(fileExtension)) {
+      throw new BadRequestException(
+        'Tipo de archivo no permitido para farmacia. Solo se permiten imágenes (JPG, PNG, WEBP, GIF) y PDF.',
+      );
+    }
+
+    const allowedFarmaciaMimeTypes = [
+      'image/jpeg',
+      'image/jpg',
+      'image/png',
+      'image/webp',
+      'image/gif',
+      'application/pdf',
+    ];
+
+    if (!allowedFarmaciaMimeTypes.includes(file.mimetype)) {
+      throw new BadRequestException(
+        `Formato de archivo inválido para farmacia: ${file.mimetype}`,
+      );
+    }
+  }
+
+  /**
+   * Verifica que el usuario autenticado posea rol de Farmacia o Administrador del Sistema
+   */
+  async assertFarmaciaRole(userId: string): Promise<void> {
+    if (!userId) {
+      throw new ForbiddenException('Usuario no identificado');
+    }
+
+    const { data, error } = await this.supabaseService
+      .getAdminClient()
+      .from('user_role')
+      .select('role:role_id(nombre)')
+      .eq('user_id', userId);
+
+    if (error) {
+      throw new ForbiddenException(
+        'No se pudieron verificar los permisos del usuario',
+      );
+    }
+
+    const allowedRoles = new Set([
+      'Farmacia',
+      'Administrador de Farmacia',
+      'Administrador del Sistema',
+    ]);
+
+    const rows = (data ?? []) as unknown as Array<{
+      role?:
+        | { nombre?: string | null }
+        | Array<{ nombre?: string | null }>
+        | null;
+    }>;
+
+    const authorized = rows.some((row) => {
+      if (Array.isArray(row.role)) {
+        return row.role.some((r) =>
+          Boolean(r?.nombre && allowedRoles.has(r.nombre)),
+        );
+      }
+      return Boolean(row.role?.nombre && allowedRoles.has(row.role.nombre));
+    });
+
+    if (!authorized) {
+      throw new ForbiddenException(
+        'No tienes permisos del rol Farmacia para subir documentos en este módulo',
+      );
     }
   }
 
