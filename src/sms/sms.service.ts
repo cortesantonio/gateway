@@ -78,7 +78,6 @@ export class SmsService {
       // 0. Verificar si hay dispositivo conectado
       const isConnected = await this.isDeviceConnected();
       if (!isConnected) {
-        this.logger.debug('No Android device connected. Skipping SMS check.');
         return;
       }
 

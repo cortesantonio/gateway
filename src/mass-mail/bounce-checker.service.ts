@@ -62,7 +62,6 @@ export class BounceCheckerService implements OnModuleDestroy {
       });
 
       await client.connect();
-      this.logger.debug('Connected to IMAP for bounce checking.');
 
       const lock = await client.getMailboxLock('INBOX');
 
@@ -78,13 +77,8 @@ export class BounceCheckerService implements OnModuleDestroy {
         });
 
         if (!messages || messages.length === 0) {
-          this.logger.debug('No new bounce messages found.');
           return;
         }
-
-        this.logger.log(
-          `Found ${messages.length} potential bounce message(s).`,
-        );
 
         let processed = 0;
 
@@ -129,9 +123,11 @@ export class BounceCheckerService implements OnModuleDestroy {
           }
         }
 
-        this.logger.log(
-          `Bounce check complete: ${processed} of ${messages.length} messages resulted in status updates.`,
-        );
+        if (processed > 0) {
+          this.logger.log(
+            `Bounce check complete: ${processed} of ${messages.length} messages resulted in status updates.`,
+          );
+        }
       } finally {
         lock.release();
       }

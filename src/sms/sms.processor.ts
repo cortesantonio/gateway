@@ -35,7 +35,6 @@ export class SmsProcessor extends WorkerHost {
         throw error;
       }
     } else if (job.name === CHECK_SMS_ANSWERS_JOB_NAME) {
-      this.logger.log(`Periodic check: processing SMS answers from ADB`);
       try {
         await this.smsService.processSmsAnswers();
       } catch (error) {
